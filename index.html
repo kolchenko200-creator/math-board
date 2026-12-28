@@ -1,0 +1,1530 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>MathBoard — Многопользовательская онлайн-доска для репетитора</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        /* Стилизация ползунка толщины */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 4px;
+            border-radius: 999px;
+            background: #cbd5e1;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            margin-top: -6px;
+            background-color: #2563eb;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            border: 2px solid white;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+            transition: transform 0.1s;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        .dark-ui input[type="range"]::-webkit-slider-runnable-track {
+            background: #475569;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .bg-grid-pattern {
+            background-image: linear-gradient(to right, rgba(148, 163, 184, 0.15) 1px, transparent 1px),
+                              linear-gradient(to bottom, rgba(148, 163, 184, 0.15) 1px, transparent 1px);
+            background-size: 32px 32px;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 relative w-screen h-screen overflow-hidden" id="appBody">
+
+    <!-- ==================== ЭКРАН ВХОДА (AUTH VIEW) ==================== -->
+    <div id="authView" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-50 bg-grid-pattern overflow-y-auto">
+        <div class="w-full max-w-md bg-white rounded-3xl shadow-xl border border-slate-200/80 p-6 sm:p-8 transition-all">
+            <!-- Логотип -->
+            <div class="flex flex-col items-center text-center mb-6">
+                <div class="w-14 h-14 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-lg shadow-blue-600/25 mb-3">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 19L12 5l8 14M6 15h12M9 11l3-6 3 6"/>
+                    </svg>
+                </div>
+                <h1 class="text-2xl font-bold tracking-tight text-slate-900">MathBoard</h1>
+                <p class="text-sm text-slate-500 mt-1">Онлайн-доска для занятий математикой</p>
+            </div>
+
+            <!-- Вкладки -->
+            <div class="grid grid-cols-2 p-1 bg-slate-100 rounded-2xl mb-6">
+                <button id="tabStudent" type="button" class="py-2.5 text-sm font-semibold rounded-xl transition-all bg-white text-slate-900 shadow-sm">
+                    Я ученик
+                </button>
+                <button id="tabAdmin" type="button" class="py-2.5 text-sm font-semibold rounded-xl transition-all text-slate-500 hover:text-slate-700">
+                    Репетитор (Админ)
+                </button>
+            </div>
+
+            <!-- Форма ученика -->
+            <form id="studentLoginForm" class="space-y-4">
+                <div>
+                    <label for="studentCodeInput" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                        Специальное имя (код доступа)
+                    </label>
+                    <input id="studentCodeInput" type="text" autocomplete="off" placeholder="например: alex-math"
+                        class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none font-mono text-sm transition-all">
+                </div>
+                <p id="studentLoginError" class="hidden text-xs font-medium text-red-600 bg-red-50 border border-red-100 rounded-xl px-3 py-2"></p>
+                <button id="studentLoginBtn" type="submit"
+                    class="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-semibold text-sm shadow-md shadow-blue-600/20 transition-all flex items-center justify-center gap-2">
+                    <span>Войти на доску</span>
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+                </button>
+            </form>
+
+            <!-- Форма администратора -->
+            <form id="adminLoginForm" class="hidden space-y-4">
+                <div>
+                    <label for="adminPasswordInput" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                        Пароль администратора
+                    </label>
+                    <input id="adminPasswordInput" type="password" placeholder="Введите пароль"
+                        class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none text-sm transition-all">
+                    <p class="text-[11px] text-slate-400 mt-1.5">Пароль по умолчанию: <code class="font-mono bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">admin123</code></p>
+                </div>
+                <p id="adminLoginError" class="hidden text-xs font-medium text-red-600 bg-red-50 border border-red-100 rounded-xl px-3 py-2"></p>
+                <button id="adminLoginBtn" type="submit"
+                    class="w-full py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-semibold text-sm shadow-md transition-all flex items-center justify-center gap-2">
+                    <span>Войти в панель</span>
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"/></svg>
+                </button>
+            </form>
+
+            <div class="mt-6 pt-4 border-t border-slate-100 text-center">
+                <span id="authStatusBadge" class="inline-flex items-center gap-1.5 text-xs text-slate-400">
+                    <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                    Подключение к облаку...
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== ПАНЕЛЬ АДМИНИСТРАТОРА (DASHBOARD VIEW) ==================== -->
+    <div id="adminView" class="hidden fixed inset-0 z-40 bg-slate-50 overflow-y-auto">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+            <!-- Шапка дашборда -->
+            <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-md shadow-blue-600/20">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 19L12 5l8 14M6 15h12"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-xl sm:text-2xl font-bold text-slate-900">Панель репетитора</h1>
+                        <p class="text-xs sm:text-sm text-slate-500">Управление досками учеников и кодами доступа</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <button id="openSettingsBtn" type="button" class="px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 text-sm font-medium transition-colors flex items-center gap-2 shadow-sm">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                        <span class="hidden sm:inline">Пароль</span>
+                    </button>
+                    <button id="createBoardBtn" type="button" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-md shadow-blue-600/20 transition-all flex items-center gap-1.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                        <span>Создать доску</span>
+                    </button>
+                    <button id="adminLogoutBtn" type="button" class="px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-600 hover:text-red-600 hover:border-red-200 hover:bg-red-50 text-sm font-medium transition-colors shadow-sm" title="Выйти">
+                        Выйти
+                    </button>
+                </div>
+            </header>
+
+            <!-- Статистика -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-6">
+                <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+                    <div class="text-xs font-medium text-slate-500">Всего досок</div>
+                    <div id="statTotalBoards" class="text-2xl font-bold text-slate-900 mt-1">0</div>
+                </div>
+                <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+                    <div class="text-xs font-medium text-slate-500">Синхронизация</div>
+                    <div class="text-sm font-semibold text-emerald-600 mt-2 flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                        В реальном времени
+                    </div>
+                </div>
+                <div class="col-span-2 sm:col-span-1 bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+                    <div class="text-xs font-medium text-slate-500">Быстрый поиск</div>
+                    <input id="boardSearchInput" type="text" placeholder="Поиск по имени или коду..."
+                        class="mt-1.5 w-full text-sm bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 outline-none focus:border-blue-500">
+                </div>
+            </div>
+
+            <!-- Сетка досок учеников -->
+            <div id="boardsList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- Карточки рендерятся динамически -->
+            </div>
+
+            <!-- Пустое состояние -->
+            <div id="emptyBoardsState" class="hidden bg-white rounded-3xl border border-dashed border-slate-300 p-12 text-center mt-4">
+                <div class="w-16 h-16 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-4">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+                </div>
+                <h3 class="text-base font-semibold text-slate-800">Пока нет ни одной доски</h3>
+                <p class="text-sm text-slate-500 mt-1 mb-5">Создайте первую доску для ученика, чтобы получить уникальный код доступа.</p>
+                <button type="button" onclick="document.getElementById('createBoardBtn').click()" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 transition-colors">
+                    + Создать доску
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== ХОЛСТ ДОСКИ (BOARD VIEW) ==================== -->
+    <div id="boardView" class="hidden fixed inset-0 w-screen h-screen overflow-hidden" style="touch-action: none;">
+        <!-- Единый бесконечный холст -->
+        <canvas id="mainCanvas" class="absolute inset-0 w-full h-full cursor-crosshair"></canvas>
+
+        <!-- Поле ввода текста -->
+        <textarea id="textInputOverlay" 
+            class="hidden absolute z-40 bg-transparent border border-dashed border-blue-500 rounded px-1 py-0.5 outline-none resize-none overflow-hidden leading-tight"
+            style="font-family: 'Inter', sans-serif; min-width: 120px; min-height: 32px; transform-origin: top left;"
+            placeholder="Введите текст..."></textarea>
+
+        <!-- Левый верхний бейдж навигации и статуса синхронизации -->
+        <div id="boardHeaderBadge" class="fixed top-3 left-3 z-30 flex items-center gap-2 max-w-[calc(100vw-24px)] sm:max-w-xs px-2.5 py-2 rounded-2xl shadow-lg border backdrop-blur-md transition-colors duration-200 bg-white/90 border-slate-200/80 text-slate-800">
+            <button id="backFromBoardBtn" type="button" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors whitespace-nowrap flex items-center gap-1">
+                ← <span id="backBtnLabel">К списку</span>
+            </button>
+            <div class="min-w-0 pr-1">
+                <div id="currentBoardTitle" class="text-xs font-semibold truncate">Доска ученика</div>
+                <div id="syncStatusBadge" class="text-[10px] font-medium text-emerald-600 flex items-center gap-1">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                    <span>Сохранено</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Верхняя плавающая панель инструментов -->
+        <header class="fixed top-16 sm:top-3 left-1/2 -translate-x-1/2 z-30 max-w-[96vw] flex items-center gap-1.5 sm:gap-2 px-2.5 py-2 rounded-2xl shadow-lg border backdrop-blur-md transition-colors duration-200 overflow-x-auto no-scrollbar bg-white/90 border-slate-200/80" id="toolbar">
+            <!-- Инструменты -->
+            <div class="flex items-center gap-1 pr-2 border-r border-slate-200/80" id="toolsGroup">
+                <button data-tool="hand" title="Рука / Перемещение (H или Пробел)" class="tool-btn p-2 rounded-xl transition-all hover:bg-slate-100 text-slate-600">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 11.5V14m0-2.5v-6a1.5 1.5 0 113 0m-3 6a1.5 1.5 0 00-3 0v2a7.5 7.5 0 0015 0v-5a1.5 1.5 0 00-3 0m-6-3V11m0-5.5v-1a1.5 1.5 0 013 0v1m0 0V11m0-5.5a1.5 1.5 0 013 0v3m0 0V11"/></svg>
+                </button>
+                <button data-tool="pen" title="Ручка (P)" class="tool-btn p-2 rounded-xl transition-all hover:bg-slate-100 text-blue-600 bg-blue-50">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                </button>
+                <button data-tool="highlighter" title="Маркер (полупрозрачный)" class="tool-btn p-2 rounded-xl transition-all hover:bg-slate-100 text-slate-600">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+                </button>
+                <button data-tool="eraser" title="Ластик — удаляет объекты (E)" class="tool-btn p-2 rounded-xl transition-all hover:bg-slate-100 text-slate-600">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                </button>
+                <button data-tool="line" title="Линия" class="tool-btn p-2 rounded-xl transition-all hover:bg-slate-100 text-slate-600">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 20L20 4"/></svg>
+                </button>
+                <button data-tool="arrow" title="Стрелка" class="tool-btn p-2 rounded-xl transition-all hover:bg-slate-100 text-slate-600">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 7L7 17M17 7h-7M17 7v7"/></svg>
+                </button>
+                <button data-tool="rect" title="Прямоугольник" class="tool-btn p-2 rounded-xl transition-all hover:bg-slate-100 text-slate-600">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+                <button data-tool="circle" title="Окружность / Эллипс" class="tool-btn p-2 rounded-xl transition-all hover:bg-slate-100 text-slate-600">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>
+                </button>
+                <button data-tool="text" title="Текст / Формула (T)" class="tool-btn p-2 rounded-xl transition-all hover:bg-slate-100 text-slate-600">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 6h12M12 6v12m-3 0h6"/></svg>
+                </button>
+            </div>
+
+            <!-- Палитра цветов -->
+            <div class="flex items-center gap-1.5 pr-2 border-r border-slate-200/80" id="colorsGroup">
+                <button data-color="#1e293b" title="Чёрный" class="color-btn w-6 h-6 rounded-full border-2 border-blue-500 scale-110 transition-transform" style="background-color: #1e293b;"></button>
+                <button data-color="#2563eb" title="Синий" class="color-btn w-6 h-6 rounded-full border border-slate-300 transition-transform hover:scale-110" style="background-color: #2563eb;"></button>
+                <button data-color="#dc2626" title="Красный" class="color-btn w-6 h-6 rounded-full border border-slate-300 transition-transform hover:scale-110" style="background-color: #dc2626;"></button>
+                <button data-color="#16a34a" title="Зелёный" class="color-btn w-6 h-6 rounded-full border border-slate-300 transition-transform hover:scale-110" style="background-color: #16a34a;"></button>
+                <button data-color="#9333ea" title="Фиолетовый" class="color-btn w-6 h-6 rounded-full border border-slate-300 transition-transform hover:scale-110" style="background-color: #9333ea;"></button>
+                <button data-color="#ea580c" title="Оранжевый" class="color-btn w-6 h-6 rounded-full border border-slate-300 transition-transform hover:scale-110" style="background-color: #ea580c;"></button>
+                <button data-color="#f8fafc" title="Белый (для тёмной доски)" class="color-btn w-6 h-6 rounded-full border border-slate-300 transition-transform hover:scale-110" style="background-color: #f8fafc;"></button>
+                <label title="Выбрать свой цвет" class="relative w-6 h-6 rounded-full overflow-hidden cursor-pointer border border-slate-300 flex items-center justify-center bg-gradient-to-tr from-pink-500 via-yellow-400 to-cyan-400 hover:scale-110 transition-transform">
+                    <input type="color" id="customColorPicker" class="opacity-0 absolute inset-0 w-full h-full cursor-pointer" value="#1e293b">
+                </label>
+            </div>
+
+            <!-- Толщина линии -->
+            <div class="flex items-center gap-2 pr-2 border-r border-slate-200/80" title="Толщина линии">
+                <div class="w-4 h-4 flex items-center justify-center">
+                    <div id="sizePreview" class="rounded-full bg-slate-800 transition-all" style="width: 4px; height: 4px;"></div>
+                </div>
+                <input type="range" id="sizeSlider" min="1" max="24" value="3" class="w-16 sm:w-20">
+            </div>
+
+            <!-- Действия -->
+            <div class="flex items-center gap-1">
+                <button id="undoBtn" title="Отменить (Ctrl+Z)" class="action-btn p-2 rounded-xl transition-all hover:bg-slate-100 text-slate-600 disabled:opacity-35 disabled:pointer-events-none" disabled>
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+                </button>
+                <button id="redoBtn" title="Вернуть (Ctrl+Y)" class="action-btn p-2 rounded-xl transition-all hover:bg-slate-100 text-slate-600 disabled:opacity-35 disabled:pointer-events-none" disabled>
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 10h-10a8 8 0 00-8 8v2M21 10l-6 6m6-6l-6-6"/></svg>
+                </button>
+                <button id="clearBtn" title="Очистить доску" class="action-btn p-2 rounded-xl transition-all hover:bg-red-50 text-slate-600 hover:text-red-600">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                </button>
+                <button id="downloadBtn" title="Скачать весь рисунок в PNG" class="action-btn p-2 rounded-xl transition-all hover:bg-blue-50 text-slate-600 hover:text-blue-600">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- Нижняя центральная панель выбора фона -->
+        <footer class="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 p-1.5 rounded-2xl shadow-lg border backdrop-blur-md transition-colors duration-200 bg-white/90 border-slate-200/80" id="bgToolbar">
+            <button data-bg="blank" title="Чистый белый лист" class="bg-btn px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-medium transition-all hover:bg-slate-100 text-slate-600">Чистый</button>
+            <button data-bg="grid" title="Тетрадь в клетку" class="bg-btn px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-medium transition-all bg-blue-50 text-blue-600">Клетка</button>
+            <button data-bg="axes" title="Координатная плоскость (X, Y)" class="bg-btn px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-medium transition-all hover:bg-slate-100 text-slate-600">Оси X/Y</button>
+            <button data-bg="dots" title="Точечная сетка" class="bg-btn px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-medium transition-all hover:bg-slate-100 text-slate-600">Точки</button>
+            <button data-bg="chalkboard" title="Тёмная школьная доска" class="bg-btn px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-medium transition-all hover:bg-slate-100 text-slate-600 flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-900 border border-emerald-700 inline-block"></span>Доска
+            </button>
+        </footer>
+
+        <!-- Виджет масштабирования -->
+        <div id="zoomToolbar" class="fixed bottom-4 right-4 z-30 hidden sm:flex items-center gap-1 p-1.5 rounded-2xl shadow-lg border backdrop-blur-md transition-colors duration-200 bg-white/90 border-slate-200/80 text-slate-700">
+            <button id="zoomOutBtn" title="Отдалить (−)" class="w-7 h-7 flex items-center justify-center rounded-xl hover:bg-slate-100 font-medium text-base transition-colors">−</button>
+            <span id="zoomPercent" class="text-xs font-mono font-medium min-w-[44px] text-center select-none">100%</span>
+            <button id="zoomInBtn" title="Приблизить (+)" class="w-7 h-7 flex items-center justify-center rounded-xl hover:bg-slate-100 font-medium text-base transition-colors">+</button>
+            <div class="w-px h-4 bg-slate-200/80 mx-0.5"></div>
+            <button id="resetViewBtn" title="Сбросить вид (в центр, 100%)" class="px-2 h-7 flex items-center justify-center rounded-xl hover:bg-slate-100 text-xs font-medium transition-colors">Сброс</button>
+        </div>
+
+        <button id="mobileResetViewBtn" title="Сбросить вид" class="fixed bottom-16 right-3 z-30 sm:hidden px-2.5 py-1.5 rounded-xl shadow-md border backdrop-blur-md bg-white/90 border-slate-200/80 text-slate-700 text-[11px] font-mono font-medium">100%</button>
+    </div>
+
+    <!-- ==================== МОДАЛЬНЫЕ ОКНА ==================== -->
+
+    <!-- Создание / Редактирование доски -->
+    <div id="boardModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-md w-full p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 id="boardModalTitle" class="text-lg font-bold text-slate-900">Новая доска ученика</h3>
+                <button id="closeBoardModalBtn" type="button" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-600">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <form id="boardForm" class="space-y-4">
+                <input type="hidden" id="editBoardId">
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Имя ученика</label>
+                    <input id="boardStudentName" type="text" required placeholder="Например: Алексей"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-500 outline-none text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Тема / описание</label>
+                    <input id="boardTopic" type="text" placeholder="Например: ЕГЭ профиль, 11 класс"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-500 outline-none text-sm">
+                </div>
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500">Код для входа</label>
+                        <button id="generateCodeBtn" type="button" class="text-xs font-semibold text-blue-600 hover:text-blue-700">↻ Сгенерировать</button>
+                    </div>
+                    <input id="boardAccessCode" type="text" required placeholder="alex-math-42"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-500 outline-none font-mono text-sm">
+                    <p id="boardFormError" class="hidden text-xs text-red-600 mt-1.5"></p>
+                </div>
+                <div class="flex gap-2.5 justify-end pt-2">
+                    <button id="cancelBoardModalBtn" type="button" class="px-4 py-2.5 rounded-xl text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors">Отмена</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-blue-600 text-white hover:bg-blue-700 transition-colors">Сохранить</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Подтверждение удаления доски -->
+    <div id="deleteBoardModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-sm w-full p-6 text-center">
+            <div class="w-12 h-12 rounded-full bg-red-50 text-red-600 flex items-center justify-center mx-auto mb-3">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900 mb-1">Удалить доску?</h3>
+            <p id="deleteBoardText" class="text-sm text-slate-500 mb-6">Все записи ученика будут удалены без возможности восстановления.</p>
+            <div class="flex gap-3 justify-center">
+                <button id="cancelDeleteBoardBtn" type="button" class="px-4 py-2 rounded-xl text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors">Отмена</button>
+                <button id="confirmDeleteBoardBtn" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold bg-red-600 text-white hover:bg-red-700 transition-colors">Удалить</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Смена пароля администратора -->
+    <div id="settingsModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-sm w-full p-6">
+            <h3 class="text-lg font-bold text-slate-900 mb-1">Смена пароля</h3>
+            <p class="text-xs text-slate-500 mb-4">Новый пароль для входа в панель репетитора.</p>
+            <form id="settingsForm" class="space-y-3">
+                <input id="newAdminPassword" type="password" required minlength="4" placeholder="Минимум 4 символа"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-500 outline-none text-sm">
+                <div class="flex gap-2 justify-end pt-2">
+                    <button id="cancelSettingsBtn" type="button" class="px-4 py-2 rounded-xl text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200">Отмена</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-900 text-white hover:bg-slate-800">Сохранить</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Подтверждение очистки холста -->
+    <div id="clearModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-sm w-full p-6 text-center">
+            <div class="w-12 h-12 rounded-full bg-red-50 text-red-600 flex items-center justify-center mx-auto mb-4">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+            </div>
+            <h3 class="text-lg font-semibold text-slate-800 mb-1">Очистить всю доску?</h3>
+            <p class="text-sm text-slate-500 mb-6">Вы сможете вернуть рисунок кнопкой «Отменить» (Ctrl+Z).</p>
+            <div class="flex gap-3 justify-center">
+                <button id="cancelClearBtn" class="px-4 py-2 rounded-xl text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors">Отмена</button>
+                <button id="confirmClearBtn" class="px-4 py-2 rounded-xl text-sm font-medium bg-red-600 text-white hover:bg-red-700 transition-colors">Очистить</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast-уведомление -->
+    <div id="toast" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-medium shadow-xl opacity-0 pointer-events-none transition-opacity duration-200">
+        Готово
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, collection, addDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // === ИНИЦИАЛИЗАЦИЯ FIREBASE ===
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'mathboard-default';
+        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        let currentUser = null;
+        let isAdmin = false;
+        let adminPassword = 'admin123';
+        let boardsCache = [];
+        let activeBoardId = null;
+        let unsubscribeBoards = null;
+        let unsubscribeActiveBoard = null;
+        let pendingDeleteBoardId = null;
+        let isApplyingRemoteUpdate = false;
+        let saveTimeout = null;
+
+        // DOM элементы представлений
+        const authView = document.getElementById('authView');
+        const adminView = document.getElementById('adminView');
+        const boardView = document.getElementById('boardView');
+        const authStatusBadge = document.getElementById('authStatusBadge');
+        const toast = document.getElementById('toast');
+
+        function showToast(message) {
+            toast.textContent = message;
+            toast.classList.remove('opacity-0');
+            setTimeout(() => toast.classList.add('opacity-0'), 2200);
+        }
+
+        function switchView(viewName) {
+            authView.classList.add('hidden');
+            adminView.classList.add('hidden');
+            boardView.classList.add('hidden');
+            if (viewName === 'auth') authView.classList.remove('hidden');
+            if (viewName === 'admin') adminView.classList.remove('hidden');
+            if (viewName === 'board') {
+                boardView.classList.remove('hidden');
+                resizeCanvas();
+            }
+        }
+
+        // === АУТЕНТИФИКАЦИЯ И ЗАГРУЗКА НАСТРОЕК ===
+        async function initFirebase() {
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                currentUser = auth.currentUser;
+                authStatusBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span>Облако подключено';
+                await loadAdminSettings();
+                subscribeBoardsList();
+            } catch (err) {
+                console.error('Ошибка подключения:', err);
+                authStatusBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-red-500"></span>Ошибка подключения';
+            }
+        }
+
+        async function loadAdminSettings() {
+            if (!currentUser) return;
+            try {
+                const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'admin');
+                const snap = await getDoc(settingsRef);
+                if (snap.exists() && snap.data().password) {
+                    adminPassword = snap.data().password;
+                }
+            } catch (e) {
+                console.error('Не удалось загрузить настройки:', e);
+            }
+        }
+
+        function subscribeBoardsList() {
+            if (!currentUser) return;
+            if (unsubscribeBoards) unsubscribeBoards();
+            const boardsCol = collection(db, 'artifacts', appId, 'public', 'data', 'boards');
+            unsubscribeBoards = onSnapshot(boardsCol, (snapshot) => {
+                boardsCache = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                boardsCache.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+                if (!adminView.classList.contains('hidden')) {
+                    renderBoardsDashboard();
+                }
+            }, (err) => {
+                console.error('Ошибка подписки на список досок:', err);
+            });
+        }
+
+        // === ВКЛАДКИ ЭКРАНА ВХОДА ===
+        const tabStudent = document.getElementById('tabStudent');
+        const tabAdmin = document.getElementById('tabAdmin');
+        const studentLoginForm = document.getElementById('studentLoginForm');
+        const adminLoginForm = document.getElementById('adminLoginForm');
+        const studentLoginError = document.getElementById('studentLoginError');
+        const adminLoginError = document.getElementById('adminLoginError');
+
+        tabStudent.addEventListener('click', () => {
+            tabStudent.className = 'py-2.5 text-sm font-semibold rounded-xl transition-all bg-white text-slate-900 shadow-sm';
+            tabAdmin.className = 'py-2.5 text-sm font-semibold rounded-xl transition-all text-slate-500 hover:text-slate-700';
+            studentLoginForm.classList.remove('hidden');
+            adminLoginForm.classList.add('hidden');
+        });
+
+        tabAdmin.addEventListener('click', () => {
+            tabAdmin.className = 'py-2.5 text-sm font-semibold rounded-xl transition-all bg-white text-slate-900 shadow-sm';
+            tabStudent.className = 'py-2.5 text-sm font-semibold rounded-xl transition-all text-slate-500 hover:text-slate-700';
+            adminLoginForm.classList.remove('hidden');
+            studentLoginForm.classList.add('hidden');
+        });
+
+        // Вход ученика по коду
+        studentLoginForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const code = document.getElementById('studentCodeInput').value.trim().toLowerCase();
+            studentLoginError.classList.add('hidden');
+            if (!code) {
+                studentLoginError.textContent = 'Введите код доступа, который дал вам репетитор.';
+                studentLoginError.classList.remove('hidden');
+                return;
+            }
+            const found = boardsCache.find(b => (b.accessCode || '').toLowerCase() === code);
+            if (!found) {
+                studentLoginError.textContent = 'Доска с таким кодом не найдена. Проверьте правильность ввода.';
+                studentLoginError.classList.remove('hidden');
+                return;
+            }
+            isAdmin = false;
+            openBoard(found);
+        });
+
+        // Вход репетитора (Админа)
+        adminLoginForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const pass = document.getElementById('adminPasswordInput').value;
+            adminLoginError.classList.add('hidden');
+            if (pass !== adminPassword) {
+                adminLoginError.textContent = 'Неверный пароль администратора.';
+                adminLoginError.classList.remove('hidden');
+                return;
+            }
+            isAdmin = true;
+            document.getElementById('adminPasswordInput').value = '';
+            renderBoardsDashboard();
+            switchView('admin');
+        });
+
+        document.getElementById('adminLogoutBtn').addEventListener('click', () => {
+            isAdmin = false;
+            switchView('auth');
+        });
+
+        // === ПАНЕЛЬ АДМИНИСТРАТОРА ===
+        const boardsListEl = document.getElementById('boardsList');
+        const emptyBoardsState = document.getElementById('emptyBoardsState');
+        const statTotalBoards = document.getElementById('statTotalBoards');
+        const boardSearchInput = document.getElementById('boardSearchInput');
+
+        boardSearchInput.addEventListener('input', renderBoardsDashboard);
+
+        function formatDate(ts) {
+            if (!ts) return 'Только что';
+            const d = new Date(ts);
+            return d.toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+        }
+
+        function renderBoardsDashboard() {
+            const q = boardSearchInput.value.trim().toLowerCase();
+            const filtered = boardsCache.filter(b =>
+                (b.studentName || '').toLowerCase().includes(q) ||
+                (b.topic || '').toLowerCase().includes(q) ||
+                (b.accessCode || '').toLowerCase().includes(q)
+            );
+            statTotalBoards.textContent = boardsCache.length;
+
+            if (filtered.length === 0) {
+                boardsListEl.innerHTML = '';
+                emptyBoardsState.classList.remove('hidden');
+                return;
+            }
+            emptyBoardsState.classList.add('hidden');
+
+            boardsListEl.innerHTML = filtered.map(b => `
+                <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-2">
+                            <h3 class="text-base font-bold text-slate-900 truncate">${escapeHtml(b.studentName || 'Без имени')}</h3>
+                            <span class="text-[11px] font-medium text-slate-400 whitespace-nowrap">${formatDate(b.updatedAt)}</span>
+                        </div>
+                        <p class="text-xs text-slate-500 mb-4 line-clamp-2">${escapeHtml(b.topic || 'Индивидуальные занятия')}</p>
+                        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/70 mb-4">
+                            <code class="text-xs font-mono font-semibold text-blue-700 truncate">${escapeHtml(b.accessCode || '')}</code>
+                            <button type="button" data-copy="${escapeHtml(b.accessCode || '')}" class="copy-code-btn text-[11px] font-semibold text-slate-600 hover:text-blue-600 transition-colors whitespace-nowrap">
+                                Копировать
+                            </button>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" data-open="${b.id}" class="open-board-btn flex-1 py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors">
+                            Открыть доску
+                        </button>
+                        <button type="button" data-edit="${b.id}" title="Редактировать" class="edit-board-btn p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                        </button>
+                        <button type="button" data-delete="${b.id}" title="Удалить" class="delete-board-btn p-2 rounded-xl bg-slate-100 hover:bg-red-100 text-slate-600 hover:text-red-600 transition-colors">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+
+            // Слушатели на карточках
+            document.querySelectorAll('.copy-code-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const text = btn.dataset.copy;
+                    const ta = document.createElement('textarea');
+                    ta.value = text;
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(ta);
+                    showToast(`Код «${text}» скопирован`);
+                });
+            });
+            document.querySelectorAll('.open-board-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const board = boardsCache.find(b => b.id === btn.dataset.open);
+                    if (board) openBoard(board);
+                });
+            });
+            document.querySelectorAll('.edit-board-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const board = boardsCache.find(b => b.id === btn.dataset.edit);
+                    if (board) openBoardModal(board);
+                });
+            });
+            document.querySelectorAll('.delete-board-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const board = boardsCache.find(b => b.id === btn.dataset.delete);
+                    if (board) {
+                        pendingDeleteBoardId = board.id;
+                        document.getElementById('deleteBoardText').textContent = `Удалить доску ученика «${board.studentName}»? Все записи будут потеряны.`;
+                        document.getElementById('deleteBoardModal').classList.remove('hidden');
+                    }
+                });
+            });
+        }
+
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+        }
+
+        // Модальное окно создания/редактирования доски
+        const boardModal = document.getElementById('boardModal');
+        const boardForm = document.getElementById('boardForm');
+        const boardFormError = document.getElementById('boardFormError');
+
+        function generateAccessCode(name) {
+            const base = (name || 'math')
+                .toLowerCase()
+                .replace(/[^a-z0-9а-яё]/gi, '')
+                .slice(0, 8);
+            const map = { а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'e',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'h',ц:'c',ч:'ch',ш:'sh',щ:'sch',ъ:'',ы:'y',ь:'',э:'e',ю:'yu',я:'ya' };
+            const latin = base.split('').map(c => map[c] ?? c).join('') || 'student';
+            const num = Math.floor(10 + Math.random() * 89);
+            return `${latin}-math-${num}`;
+        }
+
+        function openBoardModal(board = null) {
+            boardFormError.classList.add('hidden');
+            document.getElementById('editBoardId').value = board ? board.id : '';
+            document.getElementById('boardModalTitle').textContent = board ? 'Редактировать доску' : 'Новая доска ученика';
+            document.getElementById('boardStudentName').value = board ? board.studentName : '';
+            document.getElementById('boardTopic').value = board ? (board.topic || '') : '';
+            document.getElementById('boardAccessCode').value = board ? board.accessCode : generateAccessCode('');
+            boardModal.classList.remove('hidden');
+        }
+
+        document.getElementById('createBoardBtn').addEventListener('click', () => openBoardModal(null));
+        document.getElementById('closeBoardModalBtn').addEventListener('click', () => boardModal.classList.add('hidden'));
+        document.getElementById('cancelBoardModalBtn').addEventListener('click', () => boardModal.classList.add('hidden'));
+        document.getElementById('generateCodeBtn').addEventListener('click', () => {
+            const name = document.getElementById('boardStudentName').value;
+            document.getElementById('boardAccessCode').value = generateAccessCode(name);
+        });
+
+        boardForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!currentUser) return;
+            const id = document.getElementById('editBoardId').value;
+            const studentName = document.getElementById('boardStudentName').value.trim();
+            const topic = document.getElementById('boardTopic').value.trim();
+            const accessCode = document.getElementById('boardAccessCode').value.trim().toLowerCase();
+
+            const duplicate = boardsCache.find(b => (b.accessCode || '').toLowerCase() === accessCode && b.id !== id);
+            if (duplicate) {
+                boardFormError.textContent = 'Этот код уже занят другой доской. Выберите другой.';
+                boardFormError.classList.remove('hidden');
+                return;
+            }
+
+            try {
+                if (id) {
+                    const ref = doc(db, 'artifacts', appId, 'public', 'data', 'boards', id);
+                    await updateDoc(ref, { studentName, topic, accessCode, updatedAt: Date.now() });
+                    showToast('Доска обновлена');
+                } else {
+                    const col = collection(db, 'artifacts', appId, 'public', 'data', 'boards');
+                    await addDoc(col, {
+                        studentName,
+                        topic,
+                        accessCode,
+                        background: 'grid',
+                        objects: '[]',
+                        updatedAt: Date.now()
+                    });
+                    showToast('Доска создана');
+                }
+                boardModal.classList.add('hidden');
+            } catch (err) {
+                console.error(err);
+                boardFormError.textContent = 'Ошибка сохранения. Попробуйте ещё раз.';
+                boardFormError.classList.remove('hidden');
+            }
+        });
+
+        // Удаление доски
+        document.getElementById('cancelDeleteBoardBtn').addEventListener('click', () => {
+            pendingDeleteBoardId = null;
+            document.getElementById('deleteBoardModal').classList.add('hidden');
+        });
+        document.getElementById('confirmDeleteBoardBtn').addEventListener('click', async () => {
+            if (!pendingDeleteBoardId || !currentUser) return;
+            try {
+                await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'boards', pendingDeleteBoardId));
+                showToast('Доска удалена');
+            } catch (err) {
+                console.error(err);
+                showToast('Ошибка удаления');
+            }
+            pendingDeleteBoardId = null;
+            document.getElementById('deleteBoardModal').classList.add('hidden');
+        });
+
+        // Настройки пароля администратора
+        const settingsModal = document.getElementById('settingsModal');
+        document.getElementById('openSettingsBtn').addEventListener('click', () => settingsModal.classList.remove('hidden'));
+        document.getElementById('cancelSettingsBtn').addEventListener('click', () => settingsModal.classList.add('hidden'));
+        document.getElementById('settingsForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const newPass = document.getElementById('newAdminPassword').value.trim();
+            if (newPass.length < 4) return;
+            try {
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'admin'), { password: newPass });
+                adminPassword = newPass;
+                document.getElementById('newAdminPassword').value = '';
+                settingsModal.classList.add('hidden');
+                showToast('Пароль администратора обновлён');
+            } catch (err) {
+                console.error(err);
+                showToast('Ошибка сохранения пароля');
+            }
+        });
+
+        // === ОТКРЫТИЕ И СИНХРОНИЗАЦИЯ ДОСКИ ===
+        const syncStatusBadge = document.getElementById('syncStatusBadge');
+        const currentBoardTitle = document.getElementById('currentBoardTitle');
+        const backBtnLabel = document.getElementById('backBtnLabel');
+
+        function setSyncStatus(state) {
+            if (state === 'saving') {
+                syncStatusBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span><span class="text-amber-600">Синхронизация...</span>';
+            } else if (state === 'error') {
+                syncStatusBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-red-500"></span><span class="text-red-600">Ошибка связи</span>';
+            } else {
+                syncStatusBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span class="text-emerald-600">Сохранено</span>';
+            }
+        }
+
+        function openBoard(board) {
+            activeBoardId = board.id;
+            currentBoardTitle.textContent = board.studentName + (board.topic ? ` — ${board.topic}` : '');
+            backBtnLabel.textContent = isAdmin ? 'К списку' : 'Выйти';
+
+            // Загружаем начальные объекты
+            try {
+                objects = board.objects ? JSON.parse(board.objects) : [];
+            } catch {
+                objects = [];
+            }
+            historyStack = [cloneObjects(objects)];
+            historyIndex = 0;
+            updateHistoryButtons();
+
+            applyBackgroundUI(board.background || 'grid', false);
+            resetView();
+            switchView('board');
+
+            // Подписка на реальное время для активной доски
+            if (unsubscribeActiveBoard) unsubscribeActiveBoard();
+            const boardRef = doc(db, 'artifacts', appId, 'public', 'data', 'boards', activeBoardId);
+            unsubscribeActiveBoard = onSnapshot(boardRef, (snap) => {
+                if (!snap.exists()) return;
+                const data = snap.data();
+                if (isDrawing) return; // не перебиваем активный штрих
+
+                isApplyingRemoteUpdate = true;
+                try {
+                    const remoteObjects = data.objects ? JSON.parse(data.objects) : [];
+                    objects = remoteObjects;
+                } catch {
+                    objects = [];
+                }
+                if (data.background && data.background !== currentBg) {
+                    applyBackgroundUI(data.background, false);
+                }
+                requestRender();
+                isApplyingRemoteUpdate = false;
+            }, (err) => {
+                console.error('Ошибка синхронизации доски:', err);
+                setSyncStatus('error');
+            });
+        }
+
+        function scheduleSaveToCloud() {
+            if (!activeBoardId || !currentUser || isApplyingRemoteUpdate) return;
+            setSyncStatus('saving');
+            if (saveTimeout) clearTimeout(saveTimeout);
+            saveTimeout = setTimeout(async () => {
+                try {
+                    const boardRef = doc(db, 'artifacts', appId, 'public', 'data', 'boards', activeBoardId);
+                    await updateDoc(boardRef, {
+                        objects: JSON.stringify(objects),
+                        background: currentBg,
+                        updatedAt: Date.now()
+                    });
+                    setSyncStatus('saved');
+                } catch (err) {
+                    console.error('Ошибка сохранения доски:', err);
+                    setSyncStatus('error');
+                }
+            }, 250);
+        }
+
+        document.getElementById('backFromBoardBtn').addEventListener('click', () => {
+            if (unsubscribeActiveBoard) {
+                unsubscribeActiveBoard();
+                unsubscribeActiveBoard = null;
+            }
+            activeBoardId = null;
+            if (isAdmin) {
+                renderBoardsDashboard();
+                switchView('admin');
+            } else {
+                switchView('auth');
+            }
+        });
+
+        // === ДВИЖОК БЕСКОНЕЧНОЙ ВЕКТОРНОЙ ДОСКИ ===
+        const canvas = document.getElementById('mainCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const boardHeaderBadge = document.getElementById('boardHeaderBadge');
+        const toolbar = document.getElementById('toolbar');
+        const bgToolbar = document.getElementById('bgToolbar');
+        const zoomToolbar = document.getElementById('zoomToolbar');
+        const mobileResetViewBtn = document.getElementById('mobileResetViewBtn');
+        const zoomPercent = document.getElementById('zoomPercent');
+        const zoomInBtn = document.getElementById('zoomInBtn');
+        const zoomOutBtn = document.getElementById('zoomOutBtn');
+        const resetViewBtn = document.getElementById('resetViewBtn');
+        const appBody = document.getElementById('appBody');
+        const sizeSlider = document.getElementById('sizeSlider');
+        const sizePreview = document.getElementById('sizePreview');
+        const customColorPicker = document.getElementById('customColorPicker');
+        const undoBtn = document.getElementById('undoBtn');
+        const redoBtn = document.getElementById('redoBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const clearModal = document.getElementById('clearModal');
+        const cancelClearBtn = document.getElementById('cancelClearBtn');
+        const confirmClearBtn = document.getElementById('confirmClearBtn');
+        const textInputOverlay = document.getElementById('textInputOverlay');
+
+        const camera = {
+            offsetX: window.innerWidth / 2,
+            offsetY: window.innerHeight / 2,
+            zoom: 1,
+            minZoom: 0.15,
+            maxZoom: 5.0
+        };
+
+        let objects = [];
+        let historyStack = [[]];
+        let historyIndex = 0;
+        const MAX_HISTORY = 40;
+
+        let currentTool = 'pen';
+        let currentColor = '#1e293b';
+        let currentSize = 3;
+        let currentBg = 'grid';
+
+        let isSpacePressed = false;
+        let isPanning = false;
+        let panStartX = 0;
+        let panStartY = 0;
+        let activeObject = null;
+        let isDrawing = false;
+        let eraserChangedAnything = false;
+        let activePointers = new Map();
+        let lastPinchDist = null;
+        let lastPinchCenter = null;
+
+        function screenToWorld(sx, sy) {
+            return { x: (sx - camera.offsetX) / camera.zoom, y: (sy - camera.offsetY) / camera.zoom };
+        }
+
+        function cloneObjects(list) {
+            return list.map(obj => ({
+                ...obj,
+                points: obj.points ? obj.points.map(p => ({ x: p.x, y: p.y })) : undefined
+            }));
+        }
+
+        function pushHistory() {
+            if (historyIndex < historyStack.length - 1) {
+                historyStack = historyStack.slice(0, historyIndex + 1);
+            }
+            historyStack.push(cloneObjects(objects));
+            if (historyStack.length > MAX_HISTORY) historyStack.shift();
+            else historyIndex++;
+            updateHistoryButtons();
+            scheduleSaveToCloud();
+        }
+
+        function undo() {
+            if (historyIndex > 0) {
+                historyIndex--;
+                objects = cloneObjects(historyStack[historyIndex]);
+                updateHistoryButtons();
+                requestRender();
+                scheduleSaveToCloud();
+            }
+        }
+
+        function redo() {
+            if (historyIndex < historyStack.length - 1) {
+                historyIndex++;
+                objects = cloneObjects(historyStack[historyIndex]);
+                updateHistoryButtons();
+                requestRender();
+                scheduleSaveToCloud();
+            }
+        }
+
+        function updateHistoryButtons() {
+            undoBtn.disabled = historyIndex <= 0;
+            redoBtn.disabled = historyIndex >= historyStack.length - 1;
+        }
+
+        function updateZoomUI() {
+            const pct = Math.round(camera.zoom * 100) + '%';
+            zoomPercent.textContent = pct;
+            mobileResetViewBtn.textContent = pct;
+        }
+
+        function zoomAt(screenX, screenY, factor) {
+            const newZoom = Math.min(camera.maxZoom, Math.max(camera.minZoom, camera.zoom * factor));
+            const worldBefore = screenToWorld(screenX, screenY);
+            camera.zoom = newZoom;
+            camera.offsetX = screenX - worldBefore.x * camera.zoom;
+            camera.offsetY = screenY - worldBefore.y * camera.zoom;
+            updateZoomUI();
+            requestRender();
+        }
+
+        function resetView() {
+            camera.offsetX = window.innerWidth / 2;
+            camera.offsetY = window.innerHeight / 2;
+            camera.zoom = 1;
+            updateZoomUI();
+            requestRender();
+        }
+
+        function resizeCanvas() {
+            const dpr = window.devicePixelRatio || 1;
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            canvas.width = Math.floor(w * dpr);
+            canvas.height = Math.floor(h * dpr);
+            canvas.style.width = `${w}px`;
+            canvas.style.height = `${h}px`;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            requestRender();
+        }
+
+        let renderQueued = false;
+        function requestRender() {
+            if (!renderQueued) {
+                renderQueued = true;
+                requestAnimationFrame(() => {
+                    renderQueued = false;
+                    renderScene();
+                });
+            }
+        }
+
+        function drawBackground(targetCtx, viewLeft, viewTop, viewRight, viewBottom, isExport = false) {
+            const w = viewRight - viewLeft;
+            const h = viewBottom - viewTop;
+            targetCtx.fillStyle = currentBg === 'chalkboard' ? '#183329' : '#ffffff';
+            targetCtx.fillRect(viewLeft, viewTop, w, h);
+
+            const zoom = isExport ? 1 : camera.zoom;
+            const step = 32;
+
+            if (currentBg === 'grid' || currentBg === 'axes' || currentBg === 'chalkboard') {
+                const gridColor = currentBg === 'chalkboard' ? 'rgba(255, 255, 255, 0.06)' : '#e2e8f0';
+                const actualStep = zoom < 0.4 ? step * 4 : (zoom < 0.7 ? step * 2 : step);
+                const sX = Math.floor(viewLeft / actualStep) * actualStep;
+                const sY = Math.floor(viewTop / actualStep) * actualStep;
+
+                targetCtx.strokeStyle = gridColor;
+                targetCtx.lineWidth = 1 / zoom;
+                targetCtx.beginPath();
+                for (let x = sX; x <= viewRight; x += actualStep) { targetCtx.moveTo(x, viewTop); targetCtx.lineTo(x, viewBottom); }
+                for (let y = sY; y <= viewBottom; y += actualStep) { targetCtx.moveTo(viewLeft, y); targetCtx.lineTo(viewRight, y); }
+                targetCtx.stroke();
+            } else if (currentBg === 'dots') {
+                const actualStep = zoom < 0.4 ? step * 4 : (zoom < 0.7 ? step * 2 : step);
+                const sX = Math.floor(viewLeft / actualStep) * actualStep;
+                const sY = Math.floor(viewTop / actualStep) * actualStep;
+                targetCtx.fillStyle = '#cbd5e1';
+                const r = 1.6 / zoom;
+                for (let x = sX; x <= viewRight; x += actualStep) {
+                    for (let y = sY; y <= viewBottom; y += actualStep) {
+                        targetCtx.beginPath();
+                        targetCtx.arc(x, y, r, 0, Math.PI * 2);
+                        targetCtx.fill();
+                    }
+                }
+            }
+
+            if (currentBg === 'axes') {
+                targetCtx.strokeStyle = '#334155';
+                targetCtx.fillStyle = '#334155';
+                targetCtx.lineWidth = 2 / zoom;
+                targetCtx.beginPath();
+                targetCtx.moveTo(viewLeft, 0); targetCtx.lineTo(viewRight, 0);
+                targetCtx.moveTo(0, viewTop); targetCtx.lineTo(0, viewBottom);
+                targetCtx.stroke();
+
+                const arrowSize = 9 / zoom;
+                if (viewTop <= 0 && viewBottom >= 0) {
+                    targetCtx.beginPath();
+                    targetCtx.moveTo(viewRight - arrowSize * 1.4, -arrowSize * 0.7);
+                    targetCtx.lineTo(viewRight - arrowSize * 0.2, 0);
+                    targetCtx.lineTo(viewRight - arrowSize * 1.4, arrowSize * 0.7);
+                    targetCtx.stroke();
+                    targetCtx.font = `600 ${14 / zoom}px "JetBrains Mono", monospace`;
+                    targetCtx.fillText('x', viewRight - arrowSize * 2.2, arrowSize * 1.8);
+                }
+                if (viewLeft <= 0 && viewRight >= 0) {
+                    targetCtx.beginPath();
+                    targetCtx.moveTo(-arrowSize * 0.7, viewTop + arrowSize * 1.4);
+                    targetCtx.lineTo(0, viewTop + arrowSize * 0.2);
+                    targetCtx.lineTo(arrowSize * 0.7, viewTop + arrowSize * 1.4);
+                    targetCtx.stroke();
+                    targetCtx.font = `600 ${14 / zoom}px "JetBrains Mono", monospace`;
+                    targetCtx.fillText('y', arrowSize * 1.3, viewTop + arrowSize * 1.8);
+                }
+
+                const tickStep = zoom < 0.35 ? step * 5 : (zoom < 0.75 ? step * 2 : step);
+                const tickLen = 4.5 / zoom;
+                targetCtx.lineWidth = 1.4 / zoom;
+                targetCtx.font = `500 ${11 / zoom}px "JetBrains Mono", monospace`;
+                targetCtx.textAlign = 'center'; targetCtx.textBaseline = 'top';
+                for (let x = Math.floor(viewLeft / tickStep) * tickStep; x <= viewRight; x += tickStep) {
+                    if (Math.abs(x) < 0.001) continue;
+                    targetCtx.beginPath(); targetCtx.moveTo(x, -tickLen); targetCtx.lineTo(x, tickLen); targetCtx.stroke();
+                    targetCtx.fillText(String(Math.round(x / step)), x, tickLen + 3 / zoom);
+                }
+                targetCtx.textAlign = 'right'; targetCtx.textBaseline = 'middle';
+                for (let y = Math.floor(viewTop / tickStep) * tickStep; y <= viewBottom; y += tickStep) {
+                    if (Math.abs(y) < 0.001) continue;
+                    targetCtx.beginPath(); targetCtx.moveTo(-tickLen, y); targetCtx.lineTo(tickLen, y); targetCtx.stroke();
+                    targetCtx.fillText(String(-Math.round(y / step)), -tickLen - 4 / zoom, y);
+                }
+                targetCtx.textAlign = 'right'; targetCtx.textBaseline = 'top';
+                targetCtx.fillText('0', -5 / zoom, 5 / zoom);
+            }
+        }
+
+        function drawObject(targetCtx, obj) {
+            targetCtx.save();
+            targetCtx.strokeStyle = obj.color;
+            targetCtx.fillStyle = obj.color;
+            targetCtx.lineCap = 'round';
+            targetCtx.lineJoin = 'round';
+
+            if (obj.type === 'pen' || obj.type === 'highlighter') {
+                targetCtx.globalAlpha = obj.type === 'highlighter' ? 0.3 : 1;
+                targetCtx.lineWidth = obj.type === 'highlighter' ? Math.max(14, obj.lineWidth * 4) : obj.lineWidth;
+                const pts = obj.points;
+                if (pts.length === 1) {
+                    targetCtx.beginPath();
+                    targetCtx.arc(pts[0].x, pts[0].y, targetCtx.lineWidth / 2, 0, Math.PI * 2);
+                    targetCtx.fill();
+                } else if (pts.length > 1) {
+                    targetCtx.beginPath();
+                    targetCtx.moveTo(pts[0].x, pts[0].y);
+                    for (let i = 1; i < pts.length - 1; i++) {
+                        const midX = (pts[i].x + pts[i + 1].x) / 2;
+                        const midY = (pts[i].y + pts[i + 1].y) / 2;
+                        targetCtx.quadraticCurveTo(pts[i].x, pts[i].y, midX, midY);
+                    }
+                    targetCtx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+                    targetCtx.stroke();
+                }
+            } else if (obj.type === 'line') {
+                targetCtx.lineWidth = obj.lineWidth;
+                targetCtx.beginPath(); targetCtx.moveTo(obj.x1, obj.y1); targetCtx.lineTo(obj.x2, obj.y2); targetCtx.stroke();
+            } else if (obj.type === 'arrow') {
+                targetCtx.lineWidth = obj.lineWidth;
+                targetCtx.beginPath(); targetCtx.moveTo(obj.x1, obj.y1); targetCtx.lineTo(obj.x2, obj.y2); targetCtx.stroke();
+                const angle = Math.atan2(obj.y2 - obj.y1, obj.x2 - obj.x1);
+                const headLen = Math.max(12, obj.lineWidth * 4);
+                targetCtx.beginPath();
+                targetCtx.moveTo(obj.x2, obj.y2);
+                targetCtx.lineTo(obj.x2 - headLen * Math.cos(angle - Math.PI / 6), obj.y2 - headLen * Math.sin(angle - Math.PI / 6));
+                targetCtx.moveTo(obj.x2, obj.y2);
+                targetCtx.lineTo(obj.x2 - headLen * Math.cos(angle + Math.PI / 6), obj.y2 - headLen * Math.sin(angle + Math.PI / 6));
+                targetCtx.stroke();
+            } else if (obj.type === 'rect') {
+                targetCtx.lineWidth = obj.lineWidth;
+                targetCtx.strokeRect(obj.x1, obj.y1, obj.x2 - obj.x1, obj.y2 - obj.y1);
+            } else if (obj.type === 'circle') {
+                targetCtx.lineWidth = obj.lineWidth;
+                const rx = Math.abs(obj.x2 - obj.x1) / 2;
+                const ry = Math.abs(obj.y2 - obj.y1) / 2;
+                targetCtx.beginPath();
+                targetCtx.ellipse(Math.min(obj.x1, obj.x2) + rx, Math.min(obj.y1, obj.y2) + ry, rx, ry, 0, 0, Math.PI * 2);
+                targetCtx.stroke();
+            } else if (obj.type === 'text') {
+                targetCtx.font = `500 ${obj.fontSize}px "Inter", sans-serif`;
+                targetCtx.textBaseline = 'top';
+                obj.text.split('\n').forEach((line, i) => targetCtx.fillText(line, obj.x, obj.y + i * (obj.fontSize * 1.25)));
+            }
+            targetCtx.restore();
+        }
+
+        function renderScene() {
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            ctx.save();
+            ctx.clearRect(0, 0, w, h);
+            ctx.translate(camera.offsetX, camera.offsetY);
+            ctx.scale(camera.zoom, camera.zoom);
+
+            const tl = screenToWorld(0, 0);
+            const br = screenToWorld(w, h);
+            drawBackground(ctx, tl.x, tl.y, br.x, br.y, false);
+            for (let i = 0; i < objects.length; i++) drawObject(ctx, objects[i]);
+            if (activeObject) drawObject(ctx, activeObject);
+            ctx.restore();
+        }
+
+        function distToSegment(px, py, x1, y1, x2, y2) {
+            const dx = x2 - x1, dy = y2 - y1;
+            if (dx === 0 && dy === 0) return Math.hypot(px - x1, py - y1);
+            const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy)));
+            return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+        }
+
+        function hitTestObject(obj, wx, wy, tol) {
+            const r = tol + (obj.lineWidth || 2) / 2;
+            if (obj.type === 'pen' || obj.type === 'highlighter') {
+                const extra = obj.type === 'highlighter' ? Math.max(7, obj.lineWidth * 2) : 0;
+                const pts = obj.points;
+                for (let i = 0; i < pts.length; i++) {
+                    if (Math.hypot(wx - pts[i].x, wy - pts[i].y) <= r + extra) return true;
+                    if (i > 0 && distToSegment(wx, wy, pts[i-1].x, pts[i-1].y, pts[i].x, pts[i].y) <= r + extra) return true;
+                }
+                return false;
+            } else if (obj.type === 'line' || obj.type === 'arrow') {
+                return distToSegment(wx, wy, obj.x1, obj.y1, obj.x2, obj.y2) <= r;
+            } else if (obj.type === 'rect') {
+                const minX = Math.min(obj.x1, obj.x2), maxX = Math.max(obj.x1, obj.x2);
+                const minY = Math.min(obj.y1, obj.y2), maxY = Math.max(obj.y1, obj.y2);
+                return distToSegment(wx, wy, minX, minY, maxX, minY) <= r ||
+                       distToSegment(wx, wy, maxX, minY, maxX, maxY) <= r ||
+                       distToSegment(wx, wy, maxX, maxY, minX, maxY) <= r ||
+                       distToSegment(wx, wy, minX, maxY, minX, minY) <= r;
+            } else if (obj.type === 'circle') {
+                const rx = Math.abs(obj.x2 - obj.x1) / 2, ry = Math.abs(obj.y2 - obj.y1) / 2;
+                if (rx < 1 || ry < 1) return false;
+                const cx = Math.min(obj.x1, obj.x2) + rx, cy = Math.min(obj.y1, obj.y2) + ry;
+                const norm = ((wx - cx)**2) / (rx**2) + ((wy - cy)**2) / (ry**2);
+                return Math.abs(Math.sqrt(norm) - 1) * Math.min(rx, ry) <= r;
+            } else if (obj.type === 'text') {
+                const lines = obj.text.split('\n');
+                const w = Math.max(...lines.map(l => l.length)) * obj.fontSize * 0.6;
+                const h = lines.length * obj.fontSize * 1.25;
+                return wx >= obj.x - r && wx <= obj.x + w + r && wy >= obj.y - r && wy <= obj.y + h + r;
+            }
+            return false;
+        }
+
+        function eraseAtWorld(wx, wy) {
+            const tol = Math.max(10, currentSize * 2) / camera.zoom;
+            const before = objects.length;
+            objects = objects.filter(obj => !hitTestObject(obj, wx, wy, tol));
+            if (objects.length !== before) {
+                eraserChangedAnything = true;
+                requestRender();
+            }
+        }
+
+        function updateCursor() {
+            if (isPanning) canvas.style.cursor = 'grabbing';
+            else if (currentTool === 'hand' || isSpacePressed) canvas.style.cursor = 'grab';
+            else if (currentTool === 'text') canvas.style.cursor = 'text';
+            else if (currentTool === 'eraser') canvas.style.cursor = 'cell';
+            else canvas.style.cursor = 'crosshair';
+        }
+
+        function updateUITheme() {
+            const isDark = currentBg === 'chalkboard';
+            if (isDark) {
+                appBody.classList.add('dark-ui');
+                toolbar.className = 'fixed top-16 sm:top-3 left-1/2 -translate-x-1/2 z-30 max-w-[96vw] flex items-center gap-1.5 sm:gap-2 px-2.5 py-2 rounded-2xl shadow-xl border backdrop-blur-md transition-colors duration-200 overflow-x-auto no-scrollbar bg-slate-900/90 border-slate-700/80 text-slate-200';
+                bgToolbar.className = 'fixed bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 p-1.5 rounded-2xl shadow-xl border backdrop-blur-md transition-colors duration-200 bg-slate-900/90 border-slate-700/80 text-slate-200';
+                zoomToolbar.className = 'fixed bottom-4 right-4 z-30 hidden sm:flex items-center gap-1 p-1.5 rounded-2xl shadow-xl border backdrop-blur-md transition-colors duration-200 bg-slate-900/90 border-slate-700/80 text-slate-200';
+                boardHeaderBadge.className = 'fixed top-3 left-3 z-30 flex items-center gap-2 max-w-[calc(100vw-24px)] sm:max-w-xs px-2.5 py-2 rounded-2xl shadow-xl border backdrop-blur-md transition-colors duration-200 bg-slate-900/90 border-slate-700/80 text-slate-200';
+            } else {
+                appBody.classList.remove('dark-ui');
+                toolbar.className = 'fixed top-16 sm:top-3 left-1/2 -translate-x-1/2 z-30 max-w-[96vw] flex items-center gap-1.5 sm:gap-2 px-2.5 py-2 rounded-2xl shadow-lg border backdrop-blur-md transition-colors duration-200 overflow-x-auto no-scrollbar bg-white/90 border-slate-200/80 text-slate-800';
+                bgToolbar.className = 'fixed bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 p-1.5 rounded-2xl shadow-lg border backdrop-blur-md transition-colors duration-200 bg-white/90 border-slate-200/80 text-slate-800';
+                zoomToolbar.className = 'fixed bottom-4 right-4 z-30 hidden sm:flex items-center gap-1 p-1.5 rounded-2xl shadow-lg border backdrop-blur-md transition-colors duration-200 bg-white/90 border-slate-200/80 text-slate-700';
+                boardHeaderBadge.className = 'fixed top-3 left-3 z-30 flex items-center gap-2 max-w-[calc(100vw-24px)] sm:max-w-xs px-2.5 py-2 rounded-2xl shadow-lg border backdrop-blur-md transition-colors duration-200 bg-white/90 border-slate-200/80 text-slate-800';
+            }
+        }
+
+        function applyBackgroundUI(bgName, syncCloud = true) {
+            const prevBg = currentBg;
+            currentBg = bgName;
+            document.querySelectorAll('.bg-btn').forEach(b => {
+                if (b.dataset.bg === bgName) {
+                    b.classList.remove('text-slate-600');
+                    b.classList.add('bg-blue-50', 'text-blue-600');
+                } else {
+                    b.classList.remove('bg-blue-50', 'text-blue-600');
+                    b.classList.add('text-slate-600');
+                }
+            });
+            updateUITheme();
+            if (currentBg === 'chalkboard' && currentColor === '#1e293b') setColor('#f8fafc');
+            else if (prevBg === 'chalkboard' && currentBg !== 'chalkboard' && currentColor === '#f8fafc') setColor('#1e293b');
+            requestRender();
+            if (syncCloud) scheduleSaveToCloud();
+        }
+
+        // Текст
+        let pendingTextWorld = null;
+        function openTextInput(sx, sy) {
+            pendingTextWorld = screenToWorld(sx, sy);
+            const fontSize = Math.max(16, currentSize * 4 + 8);
+            textInputOverlay.style.left = `${sx}px`;
+            textInputOverlay.style.top = `${sy}px`;
+            textInputOverlay.style.fontSize = `${fontSize}px`;
+            textInputOverlay.style.transform = `scale(${camera.zoom})`;
+            textInputOverlay.style.color = currentColor;
+            textInputOverlay.value = '';
+            textInputOverlay.classList.remove('hidden');
+            setTimeout(() => textInputOverlay.focus(), 10);
+        }
+
+        function commitText() {
+            if (textInputOverlay.classList.contains('hidden')) return;
+            const text = textInputOverlay.value.trim();
+            textInputOverlay.classList.add('hidden');
+            if (text && pendingTextWorld) {
+                objects.push({
+                    type: 'text',
+                    x: pendingTextWorld.x,
+                    y: pendingTextWorld.y,
+                    text,
+                    color: currentColor,
+                    fontSize: Math.max(16, currentSize * 4 + 8),
+                    lineWidth: currentSize
+                });
+                pushHistory();
+                requestRender();
+            }
+            pendingTextWorld = null;
+        }
+
+        textInputOverlay.addEventListener('blur', commitText);
+        textInputOverlay.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); commitText(); }
+            else if (e.key === 'Escape') { textInputOverlay.value = ''; textInputOverlay.classList.add('hidden'); pendingTextWorld = null; }
+        });
+
+        // Pointer Events
+        canvas.addEventListener('pointerdown', (e) => {
+            activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            canvas.setPointerCapture(e.pointerId);
+
+            if (activePointers.size === 2) {
+                isDrawing = false; activeObject = null;
+                const pts = Array.from(activePointers.values());
+                lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+                lastPinchCenter = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+                return;
+            }
+            if (e.button === 1 || isSpacePressed || currentTool === 'hand') {
+                isPanning = true;
+                panStartX = e.clientX - camera.offsetX;
+                panStartY = e.clientY - camera.offsetY;
+                updateCursor();
+                return;
+            }
+            if (e.button === 2) return;
+            if (currentTool === 'text') { commitText(); openTextInput(e.clientX, e.clientY); return; }
+
+            const wPos = screenToWorld(e.clientX, e.clientY);
+            isDrawing = true;
+            if (currentTool === 'eraser') {
+                eraserChangedAnything = false;
+                eraseAtWorld(wPos.x, wPos.y);
+            } else if (currentTool === 'pen' || currentTool === 'highlighter') {
+                activeObject = { type: currentTool, color: currentColor, lineWidth: currentSize, points: [wPos] };
+                requestRender();
+            } else if (['line', 'arrow', 'rect', 'circle'].includes(currentTool)) {
+                activeObject = { type: currentTool, color: currentColor, lineWidth: currentSize, x1: wPos.x, y1: wPos.y, x2: wPos.x, y2: wPos.y };
+                requestRender();
+            }
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+            if (activePointers.has(e.pointerId)) activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            if (activePointers.size === 2 && lastPinchDist) {
+                const pts = Array.from(activePointers.values());
+                const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+                const center = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+                camera.offsetX += center.x - lastPinchCenter.x;
+                camera.offsetY += center.y - lastPinchCenter.y;
+                if (lastPinchDist > 10) zoomAt(center.x, center.y, dist / lastPinchDist);
+                lastPinchDist = dist; lastPinchCenter = center;
+                return;
+            }
+            if (isPanning) {
+                camera.offsetX = e.clientX - panStartX;
+                camera.offsetY = e.clientY - panStartY;
+                requestRender();
+                return;
+            }
+            if (!isDrawing) return;
+            const wPos = screenToWorld(e.clientX, e.clientY);
+            if (currentTool === 'eraser') eraseAtWorld(wPos.x, wPos.y);
+            else if (activeObject) {
+                if (activeObject.type === 'pen' || activeObject.type === 'highlighter') activeObject.points.push(wPos);
+                else { activeObject.x2 = wPos.x; activeObject.y2 = wPos.y; }
+                requestRender();
+            }
+        });
+
+        function endPointer(e) {
+            activePointers.delete(e.pointerId);
+            if (activePointers.size < 2) { lastPinchDist = null; lastPinchCenter = null; }
+            if (isPanning) { isPanning = false; updateCursor(); return; }
+            if (!isDrawing) return;
+            isDrawing = false;
+            if (currentTool === 'eraser') {
+                if (eraserChangedAnything) { pushHistory(); eraserChangedAnything = false; }
+            } else if (activeObject) {
+                objects.push(activeObject);
+                activeObject = null;
+                pushHistory();
+                requestRender();
+            }
+        }
+
+        canvas.addEventListener('pointerup', endPointer);
+        canvas.addEventListener('pointercancel', endPointer);
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.12 : 1 / 1.12);
+        }, { passive: false });
+        canvas.addEventListener('auxclick', (e) => { if (e.button === 1) e.preventDefault(); });
+
+        function selectTool(toolName) {
+            commitText();
+            currentTool = toolName;
+            document.querySelectorAll('.tool-btn').forEach(b => {
+                if (b.dataset.tool === toolName) {
+                    b.classList.remove('text-slate-600');
+                    b.classList.add('text-blue-600', 'bg-blue-50');
+                } else {
+                    b.classList.remove('text-blue-600', 'bg-blue-50');
+                    b.classList.add('text-slate-600');
+                }
+            });
+            updateCursor();
+        }
+
+        document.querySelectorAll('.tool-btn').forEach(btn => btn.addEventListener('click', () => selectTool(btn.dataset.tool)));
+
+        function setColor(color) {
+            currentColor = color;
+            sizePreview.style.backgroundColor = color;
+            document.querySelectorAll('.color-btn').forEach(b => {
+                if (b.dataset.color.toLowerCase() === color.toLowerCase()) {
+                    b.classList.add('border-blue-500', 'border-2', 'scale-110');
+                    b.classList.remove('border-slate-300');
+                } else {
+                    b.classList.remove('border-blue-500', 'border-2', 'scale-110');
+                    b.classList.add('border-slate-300');
+                }
+            });
+        }
+
+        document.querySelectorAll('.color-btn').forEach(btn => btn.addEventListener('click', () => setColor(btn.dataset.color)));
+        customColorPicker.addEventListener('input', (e) => setColor(e.target.value));
+        sizeSlider.addEventListener('input', (e) => {
+            currentSize = parseInt(e.target.value, 10);
+            const d = Math.min(18, Math.max(3, currentSize));
+            sizePreview.style.width = `${d}px`;
+            sizePreview.style.height = `${d}px`;
+        });
+        document.querySelectorAll('.bg-btn').forEach(btn => btn.addEventListener('click', () => applyBackgroundUI(btn.dataset.bg, true)));
+
+        zoomInBtn.addEventListener('click', () => zoomAt(window.innerWidth / 2, window.innerHeight / 2, 1.25));
+        zoomOutBtn.addEventListener('click', () => zoomAt(window.innerWidth / 2, window.innerHeight / 2, 0.8));
+        resetViewBtn.addEventListener('click', resetView);
+        mobileResetViewBtn.addEventListener('click', resetView);
+        undoBtn.addEventListener('click', undo);
+        redoBtn.addEventListener('click', redo);
+
+        clearBtn.addEventListener('click', () => clearModal.classList.remove('hidden'));
+        cancelClearBtn.addEventListener('click', () => clearModal.classList.add('hidden'));
+        confirmClearBtn.addEventListener('click', () => {
+            objects = [];
+            pushHistory();
+            clearModal.classList.add('hidden');
+            requestRender();
+        });
+
+        function getSceneBounds() {
+            if (objects.length === 0) return null;
+            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+            for (const obj of objects) {
+                const pad = (obj.lineWidth || 2) + (obj.type === 'highlighter' ? 16 : 4);
+                if (obj.type === 'pen' || obj.type === 'highlighter') {
+                    for (const p of obj.points) {
+                        minX = Math.min(minX, p.x - pad); minY = Math.min(minY, p.y - pad);
+                        maxX = Math.max(maxX, p.x + pad); maxY = Math.max(maxY, p.y + pad);
+                    }
+                } else if (['line', 'arrow', 'rect', 'circle'].includes(obj.type)) {
+                    minX = Math.min(minX, obj.x1 - pad, obj.x2 - pad); minY = Math.min(minY, obj.y1 - pad, obj.y2 - pad);
+                    maxX = Math.max(maxX, obj.x1 + pad, obj.x2 + pad); maxY = Math.max(maxY, obj.y1 + pad, obj.y2 + pad);
+                } else if (obj.type === 'text') {
+                    const lines = obj.text.split('\n');
+                    minX = Math.min(minX, obj.x - 4); minY = Math.min(minY, obj.y - 4);
+                    maxX = Math.max(maxX, obj.x + Math.max(...lines.map(l => l.length)) * obj.fontSize * 0.65 + 4);
+                    maxY = Math.max(maxY, obj.y + lines.length * obj.fontSize * 1.25 + 4);
+                }
+            }
+            return { minX, minY, maxX, maxY };
+        }
+
+        downloadBtn.addEventListener('click', () => {
+            const bounds = getSceneBounds();
+            const exportCanvas = document.createElement('canvas');
+            const exportCtx = exportCanvas.getContext('2d');
+            const pad = 48;
+            let l, t, r, b;
+            if (bounds) { l = bounds.minX - pad; t = bounds.minY - pad; r = bounds.maxX + pad; b = bounds.maxY + pad; }
+            else { const tl = screenToWorld(0, 0), br = screenToWorld(window.innerWidth, window.innerHeight); l = tl.x; t = tl.y; r = br.x; b = br.y; }
+            exportCanvas.width = Math.max(100, Math.min(8000, Math.ceil(r - l)));
+            exportCanvas.height = Math.max(100, Math.min(8000, Math.ceil(b - t)));
+            exportCtx.translate(-l, -t);
+            drawBackground(exportCtx, l, t, r, b, true);
+            for (const obj of objects) drawObject(exportCtx, obj);
+            const link = document.createElement('a');
+            link.download = `mathboard_${Date.now()}.png`;
+            link.href = exportCanvas.toDataURL('image/png');
+            link.click();
+            showToast('Доска сохранена в PNG');
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (boardView.classList.contains('hidden')) return;
+            if (document.activeElement === textInputOverlay) return;
+            if (e.code === 'Space') { e.preventDefault(); if (!isSpacePressed) { isSpacePressed = true; updateCursor(); } return; }
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+            else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
+            else if (e.key.toLowerCase() === 'h') selectTool('hand');
+            else if (e.key.toLowerCase() === 'p') selectTool('pen');
+            else if (e.key.toLowerCase() === 'e') selectTool('eraser');
+            else if (e.key.toLowerCase() === 't') selectTool('text');
+        });
+        window.addEventListener('keyup', (e) => { if (e.code === 'Space') { isSpacePressed = false; updateCursor(); } });
+        window.addEventListener('resize', resizeCanvas);
+
+        window.addEventListener('load', () => {
+            resizeCanvas();
+            updateZoomUI();
+            initFirebase();
+        });
+    </script>
+</body>
+</html>
