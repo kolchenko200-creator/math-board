@@ -417,7 +417,17 @@
 
         // === ИНИЦИАЛИЗАЦИЯ FIREBASE ===
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'mathboard-default';
-        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        const firebaseConfig = typeof __firebase_config !== 'undefined'
+    ? JSON.parse(__firebase_config)
+    : {
+        apiKey: "AIzaSyAvC1tTgTsPLVIweCL3ldKWFxh4y-T09sY",
+        authDomain: "math-board-714fd.firebaseapp.com",
+        projectId: "math-board-714fd",
+        storageBucket: "math-board-714fd.firebasestorage.app",
+        messagingSenderId: "651792145427",
+        appId: "1:651792145427:web:070eb3a6cdbdc89730f3e6",
+        measurementId: "G-CTNT9MVRQW"
+      };
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
         const db = getFirestore(app);
